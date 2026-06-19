@@ -1,0 +1,10 @@
+{
+  "name": "cosmodetect",
+  "version": "1.0.0",
+  "description": "CosmoDetect - Real-time AI object detection in the browser powered by TensorFlow.js",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve .",
+    "start": "npx serve ."
+  }
+}

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CosmoDetect - Real-Time AI Object Detection</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="stars-overlay"></div>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-glow"></div>
+                <span class="logo-icon">👁️</span>
+                <h1>Cosmo<span class="highlight">Detect</span></h1>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot disconnected" id="connectionDot"></div>
+                <span id="connectionText">Disconnected</span>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="main-workspace">
+            <!-- Left Side: Viewport -->
+            <section class="viewport-section">
+                <div class="viewport-wrapper glass-card">
+                    <!-- Stream area -->
+                    <div class="stream-container" id="streamContainer">
+                        <!-- Webcam raw video -->
+                        <video id="webcam" autoplay playsinline muted></video>
+                        <!-- Canvas overlay for bounding boxes -->
+                        <canvas id="canvasOverlay"></canvas>
+                        
+                        <!-- Overlay stats badge -->
+                        <div class="stats-overlay-badge">
+                            <div class="badge-item">
+                                <span class="badge-label">FPS</span>
+                                <span class="badge-value" id="fpsVal">0.0</span>
+                            </div>
+                            <div class="badge-item">
+                                <span class="badge-label">INFERENCE</span>
+                                <span class="badge-value" id="latencyVal">0ms</span>
+                            </div>
+                        </div>
+
+                        <!-- Placeholder / Start Screen -->
+                        <div class="stream-placeholder" id="streamPlaceholder">
+                            <div class="placeholder-content">
+                                <div class="pulse-ring">
+                                    <span class="placeholder-icon">📷</span>
+                                </div>
+                                <h2>Access Camera Feed</h2>
+                                <p>Initialize the webcam feed to start real-time object detection and spatial analytics.</p>
+                                <button class="btn btn-primary" id="startBtn">
+                                    <span>Launch Stream</span>
+                                    <span class="btn-glow"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stream control row -->
+                    <div class="stream-controls">
+                        <button class="btn btn-secondary btn-icon" id="toggleCamBtn" disabled>
+                            <span class="icon">⏸️</span>
+                            <span class="text">Pause Camera</span>
+                        </button>
+                        <div class="resolution-tag">YOLOv8 Nano (640x480)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Dashboard -->
+            <section class="dashboard-section">
+                <!-- Control Panel Card -->
+                <div class="glass-card controls-card">
+                    <h2 class="section-title">Controls</h2>
+                    
+                    <!-- Mode Selector -->
+                    <div class="control-group">
+                        <label class="control-label">Detection Mode</label>
+                        <div class="mode-selector">
+                            <button class="mode-btn active" data-mode="all">
+                                <span class="mode-icon">🌐</span> All Objects
+                            </button>
+                            <button class="mode-btn" data-mode="people">
+                                <span class="mode-icon">👥</span> People Count
+                            </button>
+                            <button class="mode-btn" data-mode="custom">
+                                <span class="mode-icon">🔍</span> Custom Filter
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sliders -->
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <span class="control-label">Confidence Threshold</span>
+                            <span class="slider-value" id="confThresholdVal">0.35</span>
+                        </div>
+                        <input type="range" id="confThresholdSlider" min="0.10" max="0.95" step="0.05" value="0.35">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <span class="control-label">Frame Rate Limit (FPS)</span>
+                            <span class="slider-value" id="fpsLimitVal">10</span>
+                        </div>
+                        <input type="range" id="fpsLimitSlider" min="1" max="30" step="1" value="10">
+                    </div>
+
+                    <!-- Custom Filter Tags (Conditionally shown) -->
+                    <div class="control-group" id="customFilterGroup" style="display: none;">
+                        <label class="control-label">Target Objects</label>
+                        <div class="filter-pills" id="filterPillsContainer">
+                            <button class="pill" data-class="cell phone">📱 Cell Phone</button>
+                            <button class="pill" data-class="bottle">🍼 Bottle</button>
+                            <button class="pill" data-class="cup">🥛 Cup</button>
+                            <button class="pill" data-class="laptop">💻 Laptop</button>
+                            <button class="pill" data-class="chair">🪑 Chair</button>
+                            <button class="pill" data-class="book">📖 Book</button>
+                            <button class="pill" data-class="backpack">🎒 Backpack</button>
+                            <button class="pill" data-class="umbrella">☂️ Umbrella</button>
+                        </div>
+                        <div class="pill-hint">Select items to track. Others will be filtered out.</div>
+                    </div>
+                </div>
+
+                <!-- Statistics Card -->
+                <div class="glass-card stats-card">
+                    <h2 class="section-title">Analytics</h2>
+                    
+                    <div class="stats-grid">
+                        <!-- People Counter Card -->
+                        <div class="mini-stat-card">
+                            <span class="mini-stat-label">People Detected</span>
+                            <span class="mini-stat-value" id="peopleCounterVal">0</span>
+                        </div>
+                        <!-- Active Detections Card -->
+                        <div class="mini-stat-card">
+                            <span class="mini-stat-label">Total Detections</span>
+                            <span class="mini-stat-value" id="totalDetectionsVal">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Active Detections List -->
+                    <div class="detections-list-container">
+                        <label class="control-label">Active Objects List</label>
+                        <div class="detections-list" id="detectionsList">
+                            <div class="list-empty">No objects detected. Ready to stream...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Logs Card -->
+                <div class="glass-card logs-card">
+                    <div class="logs-header">
+                        <h2 class="section-title">Console Alerts</h2>
+                        <button class="btn-text-only" id="clearLogsBtn">Clear</button>
+                    </div>
+                    <div class="console-logs" id="consoleLogs">
+                        <div class="log-entry system">[SYSTEM] App initialized. Ready to launch camera stream.</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Script loading -->
+    <script src="static/app.js"></script>
+</body>
+</html>

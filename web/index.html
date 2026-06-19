@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>FaceLink - AI 얼굴 인식 시스템</title>
+    <meta name="description" content="FaceLink - 브라우저에서 동작하는 실시간 AI 얼굴 인식. 인물 등록 후 카메라로 바로 식별.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#09090e">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- face-api.js (maintained fork by vladmandic) -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.min.js"></script>
+</head>
+<body>
+    <!-- ============================== -->
+    <!-- MODEL LOADING OVERLAY          -->
+    <!-- ============================== -->
+    <div class="model-loading-overlay" id="modelLoadingOverlay">
+        <div class="model-loading-content">
+            <div class="loading-spinner"></div>
+            <h2>FaceLink</h2>
+            <p id="modelLoadingStatus">AI 엔진 초기화 중...</p>
+            <div class="loading-progress-bar">
+                <div class="loading-progress-fill" id="loadingProgressFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================== -->
+    <!-- MAIN APP                       -->
+    <!-- ============================== -->
+    <div class="app-shell">
+
+        <!-- === TOP BAR === -->
+        <header class="top-bar">
+            <div class="top-bar-left">
+                <span class="logo-icon">🔗</span>
+                <h1>Face<span class="highlight">Link</span></h1>
+            </div>
+            <div class="top-bar-right">
+                <div class="status-pill" id="statusPill">
+                    <div class="status-dot loading" id="statusDot"></div>
+                    <span id="statusText">로딩 중</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ============================== -->
+        <!-- TAB: CAMERA (Face Recognition) -->
+        <!-- ============================== -->
+        <section class="tab-content active" id="tabCamera">
+            <div class="camera-view">
+                <!-- Video + Canvas -->
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="canvasOverlay"></canvas>
+
+                <!-- Stats overlay -->
+                <div class="camera-stats">
+                    <div class="stat-chip">
+                        <span class="stat-label">FPS</span>
+                        <span class="stat-value" id="fpsVal">0</span>
+                    </div>
+                    <div class="stat-chip">
+                        <span class="stat-label">추론</span>
+                        <span class="stat-value" id="latencyVal">0ms</span>
+                    </div>
+                    <div class="stat-chip">
+                        <span class="stat-label">인물</span>
+                        <span class="stat-value" id="registeredCount">0</span>
+                    </div>
+                </div>
+
+                <!-- Camera placeholder (before start) -->
+                <div class="camera-placeholder" id="cameraPlaceholder">
+                    <div class="placeholder-inner">
+                        <div class="face-scan-icon">
+                            <div class="scan-corner tl"></div>
+                            <div class="scan-corner tr"></div>
+                            <div class="scan-corner bl"></div>
+                            <div class="scan-corner br"></div>
+                            <span>👤</span>
+                        </div>
+                        <h2>얼굴 인식 카메라</h2>
+                        <p>등록된 인물의 얼굴을 실시간으로 인식합니다</p>
+                        <button class="btn btn-primary" id="startCameraBtn">
+                            <span>카메라 시작</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recognized person card (bottom sheet) -->
+                <div class="person-card-sheet" id="personCardSheet">
+                    <div class="sheet-handle"></div>
+                    <div class="person-card-content" id="personCardContent">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================== -->
+        <!-- TAB: PEOPLE DATABASE           -->
+        <!-- ============================== -->
+        <section class="tab-content" id="tabPeople">
+            <div class="people-page">
+                <!-- Search -->
+                <div class="people-search-bar">
+                    <input type="text" id="peopleSearch" placeholder="이름으로 검색..." class="search-input">
+                    <div class="people-count" id="peopleListCount">0명 등록</div>
+                </div>
+
+                <!-- Import/Export buttons -->
+                <div class="data-actions-bar">
+                    <button class="btn btn-sm btn-outline" id="exportBtn">📤 내보내기</button>
+                    <button class="btn btn-sm btn-outline" id="importBtn">📥 가져오기</button>
+                    <input type="file" id="importFileInput" accept=".json" style="display:none">
+                </div>
+
+                <!-- People list -->
+                <div class="people-list" id="peopleList">
+                    <div class="empty-state">
+                        <span class="empty-icon">👥</span>
+                        <p>등록된 인물이 없습니다</p>
+                        <p class="empty-hint">아래 + 버튼으로 인물을 등록하세요</p>
+                    </div>
+                </div>
+
+                <!-- FAB: Add person -->
+                <button class="fab" id="addPersonFab" title="새 인물 등록">
+                    <span>+</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ============================== -->
+        <!-- TAB: SETTINGS                  -->
+        <!-- ============================== -->
+        <section class="tab-content" id="tabSettings">
+            <div class="settings-page">
+                <h2 class="settings-section-title">인식 설정</h2>
+
+                <div class="setting-item glass-card-sm">
+                    <div class="setting-header">
+                        <span class="setting-label">인식 임계값</span>
+                        <span class="setting-value" id="thresholdVal">0.55</span>
+                    </div>
+                    <p class="setting-desc">값이 낮을수록 더 쉽게 매칭됩니다 (오인식 가능성 ↑)</p>
+                    <input type="range" id="thresholdSlider" min="0.30" max="0.80" step="0.05" value="0.55">
+                </div>
+
+                <div class="setting-item glass-card-sm">
+                    <div class="setting-header">
+                        <span class="setting-label">처리 속도 (FPS)</span>
+                        <span class="setting-value" id="fpsLimitVal">5</span>
+                    </div>
+                    <p class="setting-desc">높을수록 반응이 빠르지만 배터리 소모가 큽니다</p>
+                    <input type="range" id="fpsLimitSlider" min="1" max="15" step="1" value="5">
+                </div>
+
+                <div class="setting-item glass-card-sm">
+                    <div class="setting-header">
+                        <span class="setting-label">후면 카메라 사용</span>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="rearCameraToggle">
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <p class="setting-desc">스마트폰 후면 카메라로 전환합니다</p>
+                </div>
+
+                <h2 class="settings-section-title">데이터 관리</h2>
+
+                <div class="setting-item glass-card-sm">
+                    <button class="btn btn-outline btn-block" id="settingsExportBtn">📤 데이터베이스 내보내기 (JSON)</button>
+                    <p class="setting-desc">모든 인물 데이터를 JSON 파일로 저장합니다. 구글 드라이브 등에 백업해두세요.</p>
+                </div>
+
+                <div class="setting-item glass-card-sm">
+                    <button class="btn btn-outline btn-block" id="settingsImportBtn">📥 데이터베이스 가져오기</button>
+                    <p class="setting-desc">다른 기기에서 내보낸 JSON 파일을 가져옵니다.</p>
+                    <input type="file" id="settingsImportFile" accept=".json" style="display:none">
+                </div>
+
+                <div class="setting-item glass-card-sm danger-zone">
+                    <button class="btn btn-danger btn-block" id="clearAllBtn">🗑️ 모든 데이터 삭제</button>
+                    <p class="setting-desc">등록된 모든 인물 데이터가 영구적으로 삭제됩니다.</p>
+                </div>
+
+                <div class="about-section">
+                    <p class="about-text">FaceLink v1.0 · Powered by face-api.js</p>
+                    <p class="about-text">100% 브라우저 내 AI 처리 · 서버 전송 없음</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================== -->
+        <!-- BOTTOM TAB BAR                 -->
+        <!-- ============================== -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" data-tab="tabCamera">
+                <span class="nav-icon">📷</span>
+                <span class="nav-label">카메라</span>
+            </button>
+            <button class="nav-item" data-tab="tabPeople">
+                <span class="nav-icon">👥</span>
+                <span class="nav-label">인물 DB</span>
+            </button>
+            <button class="nav-item" data-tab="tabSettings">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">설정</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ============================== -->
+    <!-- REGISTER MODAL (Full-screen)   -->
+    <!-- ============================== -->
+    <div class="modal-overlay" id="registerModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="registerModalTitle">새 인물 등록</h2>
+                <button class="modal-close-btn" id="cancelRegisterBtn">✕</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Photo upload -->
+                <div class="form-section">
+                    <label class="form-label">📸 사진 등록 (최대 5장)</label>
+                    <div class="photo-upload-area" id="photoUploadArea">
+                        <span class="upload-icon">+</span>
+                        <span class="upload-text">탭하여 사진 선택</span>
+                    </div>
+                    <input type="file" id="photoInput" accept="image/*" multiple style="display:none" capture="environment">
+                    <div class="photo-preview-grid" id="photoPreviewGrid"></div>
+                    <div class="register-status" id="registerStatus"></div>
+                </div>
+
+                <!-- Person info form -->
+                <div class="form-section">
+                    <label class="form-label">이름 *</label>
+                    <input type="text" id="personName" class="form-input" placeholder="홍길동">
+                </div>
+
+                <div class="form-section">
+                    <label class="form-label">연락처</label>
+                    <input type="tel" id="personPhone" class="form-input" placeholder="010-1234-5678">
+                </div>
+
+                <div class="form-section">
+                    <label class="form-label">이메일</label>
+                    <input type="email" id="personEmail" class="form-input" placeholder="hong@example.com">
+                </div>
+
+                <div class="form-section">
+                    <label class="form-label">소속 / 회사</label>
+                    <input type="text" id="personOrg" class="form-input" placeholder="ABC 기업">
+                </div>
+
+                <div class="form-section">
+                    <label class="form-label">업종</label>
+                    <input type="text" id="personIndustry" class="form-input" placeholder="IT/소프트웨어">
+                </div>
+
+                <div class="form-section">
+                    <label class="form-label">관심분야 (Enter로 추가)</label>
+                    <input type="text" id="interestInput" class="form-input" placeholder="AI, 웹개발, 스타트업...">
+                    <div class="interest-tags" id="interestTags"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-primary btn-block" id="savePersonBtn">💾 저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================== -->
+    <!-- PERSON DETAIL MODAL            -->
+    <!-- ============================== -->
+    <div class="modal-overlay" id="personDetailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>인물 상세</h2>
+                <button class="modal-close-btn" id="closeDetailBtn">✕</button>
+            </div>
+            <div class="modal-body" id="personDetailBody">
+                <!-- Dynamically populated -->
+            </div>
+            <div class="modal-footer" id="personDetailFooter">
+                <!-- Edit / Delete buttons -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts (order matters: db → register → app) -->
+    <script src="db.js"></script>
+    <script src="register.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
