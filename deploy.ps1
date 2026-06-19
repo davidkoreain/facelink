@@ -39,6 +39,7 @@ $GITHUB_TOKEN = $config["GITHUB_TOKEN"]
 $GITHUB_USERNAME = $config["GITHUB_USERNAME"]
 $GITHUB_REPO_NAME = $config["GITHUB_REPO_NAME"]
 $VERCEL_TOKEN = $config["VERCEL_TOKEN"]
+$VERCEL_SCOPE = $config["VERCEL_SCOPE"]
 
 # Validate placeholders
 if ($GITHUB_TOKEN -like "*YourGitHub*" -or $VERCEL_TOKEN -like "*YourVercel*" -or $GITHUB_USERNAME -eq "your_username") {
@@ -121,7 +122,11 @@ Write-Host "`n4. Deploying to Vercel..." -ForegroundColor Green
 
 Push-Location (Join-Path $PSScriptRoot "web")
 try {
-    Run-Command "npx vercel --token $VERCEL_TOKEN --confirm --prod" "Vercel deployment failed."
+    if ($null -ne $VERCEL_SCOPE -and $VERCEL_SCOPE -ne "") {
+        Run-Command "npx vercel --token $VERCEL_TOKEN --confirm --prod --scope $VERCEL_SCOPE" "Vercel deployment failed."
+    } else {
+        Run-Command "npx vercel --token $VERCEL_TOKEN --confirm --prod" "Vercel deployment failed."
+    }
     Write-Host "[OK] Deployed to Vercel successfully!" -ForegroundColor Green
 } finally {
     Pop-Location
